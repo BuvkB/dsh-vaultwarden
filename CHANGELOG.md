@@ -4,6 +4,15 @@ All notable changes to `dsh-vaultwarden` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1] — 2026-12-03
+
+### 修复
+
+- 修复 脱敏轨迹稀疏看板（1–2 条线）沿用 172px 固定框架导致的塌陷：看板高度改为按实际行数收缩到 78px / 116px，门禁鲸标对齐连线组中心，上下各留 10px 呼吸空间，光晕不再被裁切。
+- 修复 2 个会话共用 1 个模型时按名次配对导致第二条线悬空：改为按 `flows.links` 的真实会话→模型配对绘制，两侧行数不等时短边自动垂直居中。
+- 修复 3 个会话 × 2 个模型时「最多 3 条」上限漏掉第 4 条真实配对、模型行无连线：改为覆盖所有可见行——每个会话先连它最重的可见模型，再为没有会话到达的模型补一条真实配对，上限为「会话数 + 模型数 − 1」。
+- 兼容 当前 DSH 运行时的 `@deepseek-ai/cordis` 4.2.0-alpha.2：放宽 peer 范围到 4.1/4.2 预发布分支，避免市场安装被 peer 校验拒绝。
+
 ## [0.18.0] — 2026-11-19
 
 ### 新增

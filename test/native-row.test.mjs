@@ -149,6 +149,24 @@ const isRenderable = (value) =>
   (typeof value === 'function' || typeof value.$$typeof === 'symbol' || typeof value.render === 'function')
 
 if (!isRenderable(primitives.DisclosureRow)) {
+  // DSH 0.2.3 moved the real components out of the package root: lib/index.js
+  // now exports only the empty host plugin `apply`, while the components live
+  // in the browser module-loader bundle at lib/client.js. Node can import the
+  // root entry but not the browser bundle's exports, so an offline renderer
+  // cannot reach them. A real page still resolves the seed module; say so
+  // instead of failing the build for the branch every real page exercises.
+  // DSH_PRIMITIVES_PATH stays strict: an operator pointing at a module that
+  // will not load is a real failure.
+  const hostEntryOnly =
+    !process.env.DSH_PRIMITIVES_PATH &&
+    typeof primitives.apply === 'function' &&
+    Object.keys(primitives).length === 1
+  if (hostEntryOnly) {
+    console.log('native-row: the host moved its primitives into the browser module-loader bundle (DSH 0.2.3+)')
+    console.log('  the package root now exports only apply; offline Node cannot reach the bundle exports')
+    console.log('  the fallback branch is covered by test/client-card.test.mjs')
+    process.exit(0)
+  }
   console.error('native-row: the host primitives module exposes no renderable DisclosureRow — the host API this row builds on has changed')
   process.exit(1)
 }

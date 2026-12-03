@@ -3718,6 +3718,15 @@ async function main() {
     check('no CSS gate keyframes are left to break the badge', !String(panelSheetText).includes('@keyframes vw-gate-'), 'a vw-gate-* keyframe still exists')
     check('the board says what is off the three names', bodyText().includes('另外 1 个会话') && bodyText().includes('另外 2 个模型'))
     check('the board carries the gate mark', root().findAll((node) => node.props?.['data-vw-trail-flow'] !== undefined)[0].findAll((node) => node.props?.title === '只放行脱敏后的请求').length === 1)
+    // The three-line board keeps the historical four-row frame. A sparse
+    // window shrinks instead (covered below); the dense geometry must not
+    // move while the sparse one changes.
+    const denseGate = root().findAll((node) => node.props?.['data-vw-trail-flow-gate'] !== undefined)[0]
+    const denseBadge = root().findAll((node) => node.props?.title === '只放行脱敏后的请求')[0]
+    check('the three-line board keeps its four-row gate height', Number(denseGate?.props?.style?.minHeight) === 172, String(denseGate?.props?.style?.minHeight))
+    check('the three-line gate keeps its historical centre', Number(denseGate?.props?.['data-vw-trail-flow-gate-y']) === 86, String(denseGate?.props?.['data-vw-trail-flow-gate-y']))
+    check('the gate badge never promotes its own layer', denseBadge?.props?.style?.position === 'relative' && denseBadge?.props?.style?.zIndex === undefined, JSON.stringify({ position: denseBadge?.props?.style?.position, zIndex: denseBadge?.props?.style?.zIndex }))
+    check('the gate badge still carries the whale', denseBadge?.findAll((node) => node.type === 'svg').length === 1, 'whale mark missing')
     check('the model names keep their provider in the tooltip', bodyText().includes('curi-gate') && bodyText().includes('workbuddy/deepseek-v4.1-flash'))
     check('a mask with no model is not dropped from the page', bodyText().includes('未记录模型'))
     const mask = (time) => `${String(new Date(time).getMonth() + 1).padStart(2, '0')}-${String(new Date(time).getDate()).padStart(2, '0')} ${String(new Date(time).getHours()).padStart(2, '0')}:${String(new Date(time).getMinutes()).padStart(2, '0')}`
@@ -4258,6 +4267,127 @@ async function main() {
     check('an empty trail says so in the ledger', JSON.stringify(empty.renderer.toJSON()).includes('还没有任何脱敏记录'))
     check('an empty trail draws no ribbons', empty.renderer.root.findAll((node) => node.props?.['data-vw-trail-flow-link'] !== undefined).length === 0)
     await act(async () => { empty.renderer.unmount() })
+
+    // A quiet window is one or two lines, not a 172px frame with three empty
+    // rows under it. The sparse board shrinks to the rows it draws and centres
+    // the gate on the line group: one line runs level through the whale, two
+    // sit symmetrically above and below it. The three-line frame is asserted
+    // against the main fixture above, so this is strictly the sparse branch.
+    const model = (name, count) => ({ provider: 'workbuddy', model: name, key: 'workbuddy/' + name, count })
+    const sparseValue = (sessions, models, links) => {
+      const total = links.reduce((sum, link) => sum + link.count, 0)
+      return {
+        range: 7,
+        total,
+        distinct: total,
+        requests: links.length,
+        days: [{ day: '2026-11-30', count: total }],
+        sessions,
+        models,
+        flows: { sessions, models, links, otherSessions: { count: 0, items: 0 }, otherModels: { count: 0, items: 0 } },
+        rows: links.map((link, index) => ({ time: Date.now() - index * 60000, count: link.count, provider: link.provider, model: link.model, session: link.session, name: sessions.find((session) => session.id === link.session)?.name ?? null })),
+        ledger: { page: 1, pages: 1, size: 40, total: links.length },
+        index: { pending: 0, total: sessions.length, scannedAt: Date.now(), sessions: sessions.length },
+      }
+    }
+    const one = await open(() => ({
+      ok: true,
+      value: sparseValue(
+        [{ id: 'solo', name: '排查 Xbox 下载与安装', count: 2 }],
+        [model('deepseek-v4.1-flash', 2)],
+        [{ session: 'solo', provider: 'workbuddy', model: 'deepseek-v4.1-flash', count: 2 }],
+      ),
+    }))
+    const oneRoot = one.renderer.root
+    const oneGate = oneRoot.findAll((node) => node.props?.['data-vw-trail-flow-gate'] !== undefined)[0]
+    const oneBadge = oneRoot.findAll((node) => node.props?.title === '只放行脱敏后的请求')[0]
+    const oneLinks = oneRoot.findAll((node) => node.props?.['data-vw-trail-flow-link'] !== undefined)
+    const oneHalo = oneGate.findAll((node) => node.props?.['data-vw-gate-halo'] !== undefined)[0]
+    check('a one-line board shrinks its gate to a single row', Number(oneGate?.props?.style?.minHeight) === 78, String(oneGate?.props?.style?.minHeight))
+    check('a one-line board draws exactly one ribbon', oneLinks.length === 1, String(oneLinks.length))
+    check('the one ribbon runs level with the gate', String(oneLinks[0]?.props?.d).startsWith('M0 39 ') && String(oneLinks[0]?.props?.d).includes('50 39'), String(oneLinks[0]?.props?.d))
+    check('the one-line gate badge sits on the line', Number(oneGate?.props?.['data-vw-trail-flow-gate-y']) === 39, String(oneGate?.props?.['data-vw-trail-flow-gate-y']))
+    check('the one-line halo fits inside the gate', 39 - Number(oneHalo?.props?.ry) * 1.65 >= 0 && 39 + Number(oneHalo?.props?.ry) * 1.65 <= Number(oneGate?.props?.style?.minHeight), JSON.stringify({ ry: oneHalo?.props?.ry, gate: oneGate?.props?.style?.minHeight }))
+    check('the one-line board still draws the whale', oneBadge?.findAll((node) => node.type === 'svg').length === 1, 'whale mark missing')
+    check('the one-line board renders only the two real rows', oneRoot.findAll((node) => node.props?.['data-vw-trail-flow-node'] !== undefined).length === 2, String(oneRoot.findAll((node) => node.props?.['data-vw-trail-flow-node'] !== undefined).length))
+    await act(async () => { one.renderer.unmount() })
+
+    const two = await open(() => ({
+      ok: true,
+      value: sparseValue(
+        [{ id: 'a', name: '会话 A', count: 5 }, { id: 'b', name: '会话 B', count: 3 }],
+        [model('model-a', 5), model('model-b', 3)],
+        [{ session: 'a', provider: 'workbuddy', model: 'model-a', count: 5 }, { session: 'b', provider: 'workbuddy', model: 'model-b', count: 3 }],
+      ),
+    }))
+    const twoRoot = two.renderer.root
+    const twoGate = twoRoot.findAll((node) => node.props?.['data-vw-trail-flow-gate'] !== undefined)[0]
+    const twoBadge = twoRoot.findAll((node) => node.props?.title === '只放行脱敏后的请求')[0]
+    const twoLinks = twoRoot.findAll((node) => node.props?.['data-vw-trail-flow-link'] !== undefined)
+    const twoHalo = twoGate.findAll((node) => node.props?.['data-vw-gate-halo'] !== undefined)[0]
+    check('a two-line board shrinks its gate to two rows', Number(twoGate?.props?.style?.minHeight) === 116, String(twoGate?.props?.style?.minHeight))
+    check('a two-line board draws two ribbons', twoLinks.length === 2, String(twoLinks.length))
+    check('the two ribbons stay symmetric around the gate', String(twoLinks[0]?.props?.d).includes('50 58') && String(twoLinks[1]?.props?.d).includes('50 58') && String(twoLinks[0]?.props?.d).startsWith('M0 39 ') && String(twoLinks[1]?.props?.d).startsWith('M0 77 '), JSON.stringify(twoLinks.map((node) => node.props.d)))
+    check('the two-line gate badge sits between the rows', Number(twoGate?.props?.['data-vw-trail-flow-gate-y']) === 58, String(twoGate?.props?.['data-vw-trail-flow-gate-y']))
+    check('the two-line halo fits inside the gate', 58 - Number(twoHalo?.props?.ry) * 1.65 >= 0 && 58 + Number(twoHalo?.props?.ry) * 1.65 <= Number(twoGate?.props?.style?.minHeight), JSON.stringify({ ry: twoHalo?.props?.ry, gate: twoGate?.props?.style?.minHeight }))
+    await act(async () => { two.renderer.unmount() })
+
+    // Two conversations through one model is the common uneven board: both
+    // real pairs must be drawn, not just the rank-1 pair with row 2 stranded.
+    const fan = await open(() => ({
+      ok: true,
+      value: sparseValue(
+        [{ id: 'a', name: '会话甲', count: 3 }, { id: 'b', name: '会话乙', count: 2 }],
+        [model('shared-model', 5)],
+        [{ session: 'a', provider: 'workbuddy', model: 'shared-model', count: 3 }, { session: 'b', provider: 'workbuddy', model: 'shared-model', count: 2 }],
+      ),
+    }))
+    const fanRoot = fan.renderer.root
+    const fanGate = fanRoot.findAll((node) => node.props?.['data-vw-trail-flow-gate'] !== undefined)[0]
+    const fanLinks = fanRoot.findAll((node) => node.props?.['data-vw-trail-flow-link'] !== undefined)
+    check('two sessions through one model draw both ribbons', fanLinks.length === 2, String(fanLinks.length))
+    check('the two-to-one board still centres the gate on its two rows', Number(fanGate?.props?.['data-vw-trail-flow-gate-y']) === 58 && Number(fanGate?.props?.style?.minHeight) === 116, JSON.stringify({ y: fanGate?.props?.['data-vw-trail-flow-gate-y'], h: fanGate?.props?.style?.minHeight }))
+    check('both conversations reach the shared model row', String(fanLinks[0]?.props?.d).startsWith('M0 39 ') && String(fanLinks[1]?.props?.d).startsWith('M0 77 ') && fanLinks.every((node) => String(node.props.d).includes('50 58')), JSON.stringify(fanLinks.map((node) => node.props.d)))
+    await act(async () => { fan.renderer.unmount() })
+
+    // Three conversations where the busiest model takes every one of them and
+    // a second model only one: the old three-pair cap dropped the last pair,
+    // leaving the second model row with no ribbon at all. Every visible row
+    // must own at least one line, so the board draws four pairs - one per
+    // conversation plus the real pair that reaches the orphan model.
+    const modelRow = (provider, name, count) => ({ provider, model: name, key: provider + '/' + name, count })
+    const cover = await open(() => ({
+      ok: true,
+      value: sparseValue(
+        [
+          { id: 'a', name: '馒头保号登录', count: 3 },
+          { id: 'b', name: '优化登录记录显示与鲸鱼徽章样式', count: 3 },
+          { id: 'c', name: '排查 Xbox 下载速度问题', count: 2 },
+        ],
+        [modelRow('curi-gate', 'workbuddy/deepseek-v4.1-flash', 7), modelRow('stepfun', 'step-5', 1)],
+        [
+          { session: 'a', provider: 'curi-gate', model: 'workbuddy/deepseek-v4.1-flash', count: 3 },
+          { session: 'b', provider: 'curi-gate', model: 'workbuddy/deepseek-v4.1-flash', count: 2 },
+          { session: 'c', provider: 'curi-gate', model: 'workbuddy/deepseek-v4.1-flash', count: 2 },
+          { session: 'b', provider: 'stepfun', model: 'step-5', count: 1 },
+        ],
+      ),
+    }))
+    const coverRoot = cover.renderer.root
+    const coverGate = coverRoot.findAll((node) => node.props?.['data-vw-trail-flow-gate'] !== undefined)[0]
+    const coverLinks = coverRoot.findAll((node) => node.props?.['data-vw-trail-flow-link'] !== undefined)
+    const coverPaths = coverLinks.map((node) => String(node.props.d))
+    const coverStarts = new Set(coverPaths.map((d) => d.split(' ')[1]))
+    // The left half carries data-vw-trail-flow-link; the right half is the
+    // second path of the pair and is selected by its M50 origin.
+    const coverRight = coverRoot
+      .findAll((node) => node.type === 'path' && String(node.props?.d ?? '').startsWith('M50 '))
+      .map((node) => String(node.props.d))
+    const coverEnds = new Set(coverRight.map((d) => d.slice(d.lastIndexOf(' ') + 1)))
+    check('a 3x2 board gives every visible row a ribbon', coverLinks.length === 4 && coverStarts.size === 3 && coverEnds.size === 2, JSON.stringify({ links: coverLinks.length, starts: [...coverStarts], ends: [...coverEnds] }))
+    check('the orphan model row gets its real pair, not a rank zip', coverRight.some((d) => d.includes('66 96, 100 96')), JSON.stringify(coverRight))
+    check('the 3x2 sparse board centres its gate on three rows', Number(coverGate?.props?.style?.minHeight) === 154 && Number(coverGate?.props?.['data-vw-trail-flow-gate-y']) === 77, JSON.stringify({ h: coverGate?.props?.style?.minHeight, y: coverGate?.props?.['data-vw-trail-flow-gate-y'] }))
+    await act(async () => { cover.renderer.unmount() })
   }
 
   // ── the trail tab's keyboard contract ────────────────────────────────────
