@@ -4,6 +4,14 @@ All notable changes to `dsh-vaultwarden` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.2] — 2026-12-12
+
+### 修复
+
+- 兼容 DSH 0.3.0-alpha.1：新增 `engines.dsh` 声明 `>=0.1.0-0 <0.4.0-0`，并放宽 `@deepseek-ai/dsh-tools` / `@deepseek-ai/dsh-typert-protocol` peer 到 `^0.3.0-alpha.1`，插件不再被运行时的 `incompatible-version` 拦截。
+- 补充 `@deepseek-ai/schemastery` 的 3.20 预发布分支声明，与当前运行时使用的 3.20.0-alpha.4 对齐。
+- 更新 peer 范围回归夹具到 npm 已发布的 0.3.0-alpha.1 构建，并保留对 0.3.0-0 / 0.4.0 的拒绝校验。
+
 ## [0.18.1] — 2026-12-03
 
 ### 修复

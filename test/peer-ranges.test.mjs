@@ -57,7 +57,13 @@ const PUBLISHED = {
     '0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.5-rc.3',
     '0.1.6-alpha.1', '0.1.6-alpha.2',
     '0.1.7-alpha.1', '0.1.7-alpha.2', '0.1.7-rc.1', '0.1.7-rc.2',
-    '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1',
+    '0.2.0-rc.1', '0.2.0-rc.2',
+    '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5',
+    '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5',
+    '0.2.2-alpha.2', '0.2.2-alpha.3',
+    '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5',
+    '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
+    '0.3.0-alpha.1',
   ],
   '@deepseek-ai/dsh-typert-protocol': [
     '0.1.0-rc.2', '0.1.0-rc.3', '0.1.0-rc.6', '0.1.0-rc.7', '0.1.0-rc.8',
@@ -67,17 +73,25 @@ const PUBLISHED = {
     '0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.5-rc.3',
     '0.1.6-alpha.1', '0.1.6-alpha.2',
     '0.1.7-alpha.1', '0.1.7-alpha.2', '0.1.7-rc.1', '0.1.7-rc.2',
-    '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1',
+    '0.2.0-rc.1', '0.2.0-rc.2',
+    '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5',
+    '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5',
+    '0.2.2-alpha.2', '0.2.2-alpha.3',
+    '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5',
+    '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
+    '0.3.0-alpha.1',
   ],
   '@deepseek-ai/schemastery': [
     '3.18.1-rc.1', '3.18.1-rc.4',
     '3.18.1', '3.18.2', '3.18.3', '3.18.4',
     '3.18.5-alpha.1',
+    '3.20.0-alpha.4',
   ],
   '@deepseek-ai/cordis': [
     '4.0.1-rc.1', '4.0.1-rc.4',
     '4.0.1', '4.0.2', '4.0.3', '4.0.4',
     '4.0.5-alpha.1',
+    '4.2.0-alpha.4',
   ],
 }
 
@@ -154,7 +168,7 @@ function main() {
   // the build the local ~/.dsh-runtime ships; the string comparisons above pin
   // every published build, this block pins the ones we actually open a session
   // against by name, so a range edit that drops one of them fails loudly here.
-  for (const version of ['0.1.0-rc.6', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1']) {
+  for (const version of ['0.1.0-rc.6', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.2-rc.2', '0.2.3-alpha.4', '0.3.0-alpha.1']) {
     check(
       `@deepseek-ai/dsh-tools ${version} is admitted`,
       included(semver, peers['@deepseek-ai/dsh-tools'], version),
@@ -184,8 +198,8 @@ function main() {
 
   console.log('\nfuture versions must not be swallowed')
   const REFUSED = {
-    '@deepseek-ai/dsh-tools': ['0.0.1-rc.1', '0.0.1-rc.5', '0.3.0-0', '0.3.0', '0.4.0', '1.0.0'],
-    '@deepseek-ai/dsh-typert-protocol': ['0.0.1-rc.3', '0.3.0', '1.0.0'],
+    '@deepseek-ai/dsh-tools': ['0.0.1-rc.1', '0.0.1-rc.5', '0.3.0-0', '0.4.0', '1.0.0'],
+    '@deepseek-ai/dsh-typert-protocol': ['0.0.1-rc.3', '0.3.0-0', '1.0.0'],
     '@deepseek-ai/schemastery': ['3.17.9', '4.0.0'],
     '@deepseek-ai/cordis': ['4.0.0-rc.10', '5.0.0'],
   }
