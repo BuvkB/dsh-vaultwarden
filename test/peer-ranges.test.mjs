@@ -1,24 +1,13 @@
 /**
- * Peer-range regression test: the manifest must admit the harness builds that
- * actually exist on npm.
+ * DSH compatibility declaration guard: this plugin opts out of DSH version
+ * gating by declaring neither engines.dsh nor an @deepseek-ai/dsh-* peer
+ * requirement. DSH's compatibility check treats a plugin with neither
+ * declaration as loadable on any version.
  *
- * Background — npm's prerelease rule (node-semver): a range admits a
- * prerelease version only when some comparator carries the *same*
- * major.minor.patch tuple AND a prerelease tag itself. Every published
- * `@deepseek-ai/dsh-tools` / `dsh-typert-protocol` build is a prerelease, so a
- * range such as `>=0.1.0-rc.1 <0.3.0-0` silently admits 5 of the 30 published
- * builds and rejects the very harness that is running, which reaches users as
- * an npm ERESOLVE. The harness loader checks peers with
- * `{ includePrerelease: true }`, so a broken range does not fail loading — it
- * fails `npm install`, the path the marketplace falls back to.
- *
- * The manifest also used to declare a peer literally named `cordis`; no such
- * package exists in the runtime (it is `@deepseek-ai/cordis`), so that
- * declaration could never resolve to anything.
- *
- * The version lists below are the `npm view <pkg> versions` fixtures for the
- * packages the plugin imports; they are intentionally hard-coded so the guard
- * keeps working offline. Update them when the harness publishes a release.
+ * The npm prerelease rule still applies to the peer ranges that remain
+ * (@deepseek-ai/schemastery, @deepseek-ai/cordis): a range only admits a
+ * prerelease build when a comparator carries the same major.minor.patch
+ * tuple. Keep these fixtures in step with npm.
  *
  * Run: node test/peer-ranges.test.mjs
  */
@@ -43,55 +32,22 @@ const check = (label, condition, detail = '') => {
   }
 }
 
-/**
- * Everything the harness has published for the packages we import, split by
- * whether the plugin is meant to support it. The 0.0.1 line predates the
- * services the plugin needs and stays refused on purpose.
- */
+const dshPeers = Object.keys(peers).filter((name) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
+
 const PUBLISHED = {
-  '@deepseek-ai/dsh-tools': [
-    '0.1.0-rc.2', '0.1.0-rc.3', '0.1.0-rc.6', '0.1.0-rc.7', '0.1.0-rc.8',
-    '0.1.1-rc.1', '0.1.1-rc.2',
-    '0.1.2-alpha.2', '0.1.2-alpha.3', '0.1.2-alpha.4', '0.1.2-alpha.5', '0.1.2-rc.1',
-    '0.1.3-alpha.2',
-    '0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.5-rc.3',
-    '0.1.6-alpha.1', '0.1.6-alpha.2',
-    '0.1.7-alpha.1', '0.1.7-alpha.2', '0.1.7-rc.1', '0.1.7-rc.2',
-    '0.2.0-rc.1', '0.2.0-rc.2',
-    '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5',
-    '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5',
-    '0.2.2-alpha.2', '0.2.2-alpha.3',
-    '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5',
-    '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
-    '0.3.0-alpha.1',
-  ],
-  '@deepseek-ai/dsh-typert-protocol': [
-    '0.1.0-rc.2', '0.1.0-rc.3', '0.1.0-rc.6', '0.1.0-rc.7', '0.1.0-rc.8',
-    '0.1.1-rc.1', '0.1.1-rc.2',
-    '0.1.2-alpha.2', '0.1.2-alpha.3', '0.1.2-alpha.4', '0.1.2-alpha.5', '0.1.2-rc.1',
-    '0.1.3-alpha.2',
-    '0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.5-rc.3',
-    '0.1.6-alpha.1', '0.1.6-alpha.2',
-    '0.1.7-alpha.1', '0.1.7-alpha.2', '0.1.7-rc.1', '0.1.7-rc.2',
-    '0.2.0-rc.1', '0.2.0-rc.2',
-    '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5',
-    '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5',
-    '0.2.2-alpha.2', '0.2.2-alpha.3',
-    '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5',
-    '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
-    '0.3.0-alpha.1',
-  ],
   '@deepseek-ai/schemastery': [
     '3.18.1-rc.1', '3.18.1-rc.4',
     '3.18.1', '3.18.2', '3.18.3', '3.18.4',
     '3.18.5-alpha.1',
     '3.20.0-alpha.4',
+    '3.20.0', '3.20.1', '3.20.2-alpha.1', '3.20.2-alpha.2', '3.20.2-alpha.3',
   ],
   '@deepseek-ai/cordis': [
     '4.0.1-rc.1', '4.0.1-rc.4',
     '4.0.1', '4.0.2', '4.0.3', '4.0.4',
     '4.0.5-alpha.1',
     '4.2.0-alpha.4',
+    '4.2.0', '4.2.1', '4.2.2-alpha.1', '4.2.2-alpha.2', '4.2.2-alpha.3',
   ],
 }
 
@@ -124,9 +80,7 @@ function loadSemver() {
   }
 }
 
-/** Versions of a published package that the declared range actually admits. */
 const admitted = (semver, range, all) => all.filter((version) => semver.satisfies(version, range))
-
 const included = (semver, range, version) => semver.satisfies(version, range)
 
 function main() {
@@ -138,18 +92,12 @@ function main() {
   const { semver } = loaded
   console.log(`semver ${semver.version ?? ''} from ${loaded.source}\n`)
 
-  console.log('peer declarations')
-  for (const name of Object.keys(PUBLISHED)) {
-    check(`${name} is declared as a peer`, name in peers, `peers: ${Object.keys(peers).join(', ')}`)
-  }
+  console.log('dsh version requirements (must stay absent)')
+  check('engines.dsh is not declared', !Object.hasOwn(manifest.engines ?? {}, 'dsh'))
+  check('no @deepseek-ai/dsh-* peer version requirement is declared', dshPeers.length === 0)
   check(
     'every peer is optional (the host supplies them, npm must not fetch them)',
     Object.keys(peers).every((name) => manifest.peerDependenciesMeta?.[name]?.optional === true),
-  )
-  check(
-    'no peer is declared under a name the harness does not provide',
-    !('cordis' in peers),
-    'the runtime package is @deepseek-ai/cordis; a bare "cordis" peer resolves to nothing',
   )
 
   console.log('\nprerelease coverage (npm view fixtures)')
@@ -163,43 +111,8 @@ function main() {
     )
   }
 
-  console.log('\nspecific builds the plugin must stay installable against')
-  // The harness the plugin is developed and verified against. 0.2.1-alpha.1 is
-  // the build the local ~/.dsh-runtime ships; the string comparisons above pin
-  // every published build, this block pins the ones we actually open a session
-  // against by name, so a range edit that drops one of them fails loudly here.
-  for (const version of ['0.1.0-rc.6', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.2-rc.2', '0.2.3-alpha.4', '0.3.0-alpha.1']) {
-    check(
-      `@deepseek-ai/dsh-tools ${version} is admitted`,
-      included(semver, peers['@deepseek-ai/dsh-tools'], version),
-      `range: ${peers['@deepseek-ai/dsh-tools']}`,
-    )
-  }
-  check(
-    '@deepseek-ai/schemastery 3.18.1-rc.1 is admitted',
-    included(semver, peers['@deepseek-ai/schemastery'], '3.18.1-rc.1'),
-    `range: ${peers['@deepseek-ai/schemastery']}`,
-  )
-  check(
-    '@deepseek-ai/schemastery 3.18.5-alpha.1 is admitted',
-    included(semver, peers['@deepseek-ai/schemastery'], '3.18.5-alpha.1'),
-    `range: ${peers['@deepseek-ai/schemastery']}`,
-  )
-  check(
-    '@deepseek-ai/cordis 4.0.1-rc.1 is admitted',
-    included(semver, peers['@deepseek-ai/cordis'], '4.0.1-rc.1'),
-    `range: ${peers['@deepseek-ai/cordis']}`,
-  )
-  check(
-    '@deepseek-ai/cordis 4.0.5-alpha.1 is admitted',
-    included(semver, peers['@deepseek-ai/cordis'], '4.0.5-alpha.1'),
-    `range: ${peers['@deepseek-ai/cordis']}`,
-  )
-
   console.log('\nfuture versions must not be swallowed')
   const REFUSED = {
-    '@deepseek-ai/dsh-tools': ['0.0.1-rc.1', '0.0.1-rc.5', '0.3.0-0', '0.4.0', '1.0.0'],
-    '@deepseek-ai/dsh-typert-protocol': ['0.0.1-rc.3', '0.3.0-0', '1.0.0'],
     '@deepseek-ai/schemastery': ['3.17.9', '4.0.0'],
     '@deepseek-ai/cordis': ['4.0.0-rc.10', '5.0.0'],
   }
@@ -212,17 +125,6 @@ function main() {
       )
     }
   }
-
-  console.log('\nnpm and the harness loader must agree on the running build')
-  // app-boot validates peers with { includePrerelease: true }; anything it
-  // loads must also be installable by npm, or `npm install` breaks on a
-  // combination that the loader is happy with.
-  const strict = peers['@deepseek-ai/dsh-tools']
-  check(
-    'a range strict enough for npm still admits the latest published build (includePrerelease)',
-    included(semver, strict, '0.2.0-rc.2'),
-    `range: ${strict}`,
-  )
 
   console.log('\ninstalled runtime (if reachable)')
   const cordisRoots = [
