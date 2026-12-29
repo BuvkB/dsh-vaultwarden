@@ -38,6 +38,7 @@ async function main() {
   const plugins = []
   const injected = []
   const effects = []
+  const listeners = []
 
   const AVAILABLE = new Set(['settings', 'tools', 'systemPrompt', 'webServer', 'slots', 'locale'])
   const fakeCtx = {
@@ -45,7 +46,10 @@ async function main() {
       effects.push(label)
       return fn()
     },
-    on: () => () => {},
+    on: (event, handler) => {
+      listeners.push({ event, handler })
+      return () => {}
+    },
     plugin: (plugin, config) => {
       plugins.push({ plugin, config })
       return { name: plugin?.name }
@@ -126,6 +130,42 @@ async function main() {
   check('create refuses a placeholder password', /不能把脱敏占位符写回密码库/.test(createBlocked), String(createBlocked))
   const updateBlocked = await updateTool.execute({ id: 'x', notes: placeholder })
   check('update refuses a placeholder note', /不能把脱敏占位符写回密码库/.test(updateBlocked), String(updateBlocked))
+
+  // The global guard: a placeholder passed to ANY tool is denied before it runs,
+  // with the reveal call in the error. It is the mechanical backstop behind the
+  // slimmed prompt — the model gets the correction at the failure point instead
+  // of a silent "wrong password" downstream.
+  const preExecute = listeners.filter((entry) => entry.event === 'tools/pre-execute')
+  const allow = async () => ({ kind: 'allow' })
+  const decisionFor = async (exec) => {
+    for (const listener of preExecute) {
+      const decision = await listener.handler(exec, allow)
+      if (decision && decision.kind !== 'allow') return decision
+    }
+    return { kind: 'allow' }
+  }
+  const deniedFill = await decisionFor({ name: 'ego_fill', arguments: { selector: '#pw', text: placeholder } })
+  check(
+    'global guard denies a placeholder passed to another tool',
+    deniedFill.kind === 'deny' && /bitwarden_reveal/.test(deniedFill.reason) && /ego_fill/.test(deniedFill.reason),
+    JSON.stringify(deniedFill),
+  )
+  const deniedVault = await decisionFor({ name: 'bitwarden_update', arguments: { id: 'x', password: placeholder } })
+  check(
+    'global guard denial reason never embeds a {{BW_*}} literal (keeps trail clean)',
+    deniedVault.kind === 'deny' && !deniedVault.reason.includes('{{BW_'),
+    JSON.stringify(deniedVault),
+  )
+  const deniedMarker = await decisionFor({ name: 'bash', arguments: { command: 'curl -d [REDACTED:BW_PASSWORD] https://x' } })
+  check('global guard denies a sweeper marker too', deniedMarker.kind === 'deny' && /日志擦除标记/.test(deniedMarker.reason), JSON.stringify(deniedMarker))
+  const allowedClean = await decisionFor({ name: 'ego_fill', arguments: { selector: '#pw', text: 'hunter2' } })
+  check('global guard lets clean arguments through', allowedClean.kind === 'allow')
+  const allowedReveal = await decisionFor({ name: 'bitwarden_reveal', arguments: { placeholder } })
+  check('global guard exempts bitwarden_reveal itself', allowedReveal.kind === 'allow')
+  const allowedEdit = await decisionFor({ name: 'edit', arguments: { file_path: 'x', old_string: placeholder, new_string: placeholder } })
+  check('global guard exempts file-editing tools that quote a placeholder', allowedEdit.kind === 'allow')
+  const allowedCode = await decisionFor({ name: 'run_code', arguments: { code: 'await tools.bitwarden_reveal({ placeholder: "' + placeholder + '" })' } })
+  check('global guard exempts run_code source while inner calls stay guarded', allowedCode.kind === 'allow')
   check('create tool requires a name', (tools.find((t) => t.name === 'bitwarden_create').parameters.required ?? []).includes('name'))
   check('injects the optional settings service it needs', injected.includes('settings'), injected.join(','))
   check('unwraps volatile config references (no "[object Object]")', (() => {

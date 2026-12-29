@@ -76,7 +76,9 @@ async function main() {
     const masked = JSON.parse(await getTool.execute({ id: 'cipher-github', field: 'password' }))
     check('masked read marks itself before the payload', Object.keys(masked)[0] === '_masked' && masked._masked === true)
     check('masked read lists the masked field', masked._maskedFields?.includes('password'))
-    check('masked read returns a placeholder, not plaintext', /^\{\{BW_PASSWORD_[a-z2-7]{8}\}\}$/.test(String(masked.passwordMasked)))
+    check('masked read marks the credential slot with a boolean', masked.passwordMasked === true)
+    check('masked read keeps the handle out of the credential slot', /^\{\{BW_PASSWORD_[a-z2-7]{8}\}\}$/.test(String(masked._handles?.password)))
+    check('masked read returns no plaintext', !JSON.stringify(masked).includes('gh-p@ssw0rd-42'))
     // The credential key itself must be gone: a call site that reads
     // `payload.password` has to fail loudly instead of quietly receiving a
     // look-alike string it would then type into a form.
@@ -97,7 +99,7 @@ async function main() {
     check('reveal does not include the whole projection', !('password' in revealed) && !('notes' in revealed))
 
     // 4. a placeholder is itself a usable handle --------------------------------------
-    const byHandle = JSON.parse(await revealTool.execute({ placeholder: masked.passwordMasked }))
+    const byHandle = JSON.parse(await revealTool.execute({ placeholder: masked._handles.password }))
     check('reveal by placeholder resolves the exact entry', byHandle.value === revealed.value && byHandle.entry?.id === 'cipher-github')
     check('reveal by placeholder keeps the field name', byHandle.field === 'password')
 
@@ -106,8 +108,9 @@ async function main() {
     check('reveal fieldName returns only the named custom field', custom.value === 'tok_live_abc123' && custom.fieldName === 'API Token')
     const fieldsView = JSON.parse(await getTool.execute({ id: 'cipher-github', field: 'fields' }))
     const customFieldView = fieldsView.fields?.find((entry) => entry.name === 'API Token')
-    const customPlaceholder = customFieldView?.valueMasked ?? customFieldView?.value
-    check('masked custom field withholds the pristine value key', !('value' in (customFieldView ?? {})))
+    const customIndex = fieldsView.fields?.findIndex((entry) => entry.name === 'API Token') ?? -1
+    const customPlaceholder = fieldsView._handles?.[`fields[${customIndex}].value`]
+    check('masked custom field withholds the pristine value key', customFieldView?.valueMasked === true && !('value' in (customFieldView ?? {})))
     const customByHandle = JSON.parse(await revealTool.execute({ placeholder: customPlaceholder }))
     check('a custom-field placeholder resolves to that exact field', customByHandle.value === 'tok_live_abc123' && customByHandle.fieldName === 'API Token')
     const filteredGet = JSON.parse(await getTool.execute({ id: 'cipher-github', field: 'all', fieldName: 'API Token' }))

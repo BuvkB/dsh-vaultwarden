@@ -14,7 +14,7 @@ A **Vaultwarden / Bitwarden** integration for DeepSeek Harness. Browse and edit 
 
 - **Real-time sync & cache**: SignalR WebSocket updates, with automatic polling fallback and upgrade retries; an encrypted local cache plus revision probing speeds up cold starts.
 - **Vault panel**: sections, search, paging, entry details, TOTP countdown, copy, create/edit, archive/trash/restore and folder moves; write actions follow the plugin's access tier. New or rotated login passwords can be generated and encrypted straight into the vault without entering the conversation or logs.
-- **Masking & log scrubbing**: passwords, TOTP codes and card data are returned as stable placeholders with a `Masked` key suffix (e.g. `passwordMasked`) — the pristine key is never present, so a caller that forgets to reveal fails loudly instead of submitting a placeholder; values are fetchable per entry and field, and plaintext in session logs is periodically replaced with `[REDACTED:BW]`, with incremental and immediate sweeps.
+- **Masking & log scrubbing**: passwords, TOTP codes and card data come back as `*Masked: true` markers (e.g. `passwordMasked: true`) with the placeholder handles kept in `_handles` — the pristine key is never present, and any tool call that submits a placeholder is denied before dispatch with a `bitwarden_reveal` hint; values are fetchable per entry and field, and plaintext in session logs is periodically replaced with `[REDACTED:BW]`, with incremental and immediate sweeps.
 - **Masking dashboard**: daily totals, top conversations/models and a drill-down masking ledger.
 - **Passkeys**: read passkey metadata from entries; export a 0600 WebAuthn credential file under the plugin's access tier (v2 with `cdp` and `playwright` blocks for CDP clients and Playwright), with import, remove and temporary-file cleanup; login recipe in [docs/passkey-login.md](docs/passkey-login.md). **Login prefers a passkey whenever the entry has one** (`hasFido2: true`); the password is only the fallback.
 - **Permissions & security**: read-only / ask / full-access tiers; when the DSH session is `workspace-write` or `read-only`, writes and passkey exports still go through host approval. The panel uses the host's authenticated `/api` RPC; the plugin serves no HTTP route of its own. Master password and API keys are write-only fields.
@@ -60,7 +60,8 @@ Passkeys: `bitwarden_passkey_list` · `bitwarden_passkey_export` · `bitwarden_p
 ## Masking notes
 
 - Plugin masking is on by default. If another local masking service already covers this path, turn it off under Settings → Plugins → dsh-vaultwarden. With it off the Masking trail page disappears and passwords etc. can reach the model context and session logs as plaintext — this is insecure.
-- Placeholders look like `{{BW_PASSWORD_xxxxxxxx}}`; they are HMAC-derived, irreversible and can be referenced, compared or fetched per field.
+- Masked fields carry a `Masked` suffix with value `true` (e.g. `passwordMasked: true`, `totp.codeMasked: true`); the placeholders live in `_handles` (shape `{{BW_PASSWORD_xxxxxxxx}}`, HMAC-derived and irreversible). Fetch plaintext with `bitwarden_reveal(id, field)`, or pass a handle from `_handles` as its `placeholder`.
+- Any tool call whose arguments contain a placeholder or a scrub marker is denied before dispatch by the global `tools/pre-execute` guard; the error names the `bitwarden_reveal` call to make, so a placeholder can never reach a login form as a silent wrong password.
 - The dashboard and ledger details live in [docs/ui-design.md](docs/ui-design.md).
 - `[REDACTED:BW]` means plaintext was written to disk and later scrubbed; it has no salt for reverse lookup.
 

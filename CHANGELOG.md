@@ -4,6 +4,15 @@ All notable changes to `dsh-vaultwarden` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.4] — 2026-12-29
+
+### 变更
+
+- 脱敏结果的凭据槽位改为不可复制的布尔标记：`passwordMasked: true`、`totp.codeMasked: true` 等（原键名仍然缺席），占位符统一收进 `_handles`（按 `password`、`totp.code`、`fields[0].value` 等凭据路径索引），不再把形似凭据的字符串放在密码原来的位置。`bitwarden_reveal` 仍支持 `placeholder` 与 `id/name + field` 两种取法。
+- 新增全局占位符守卫（`tools/pre-execute`）：任何工具调用的参数里出现 `{{BW_*}}` 占位符或 `[REDACTED:BW_*]` 擦除标记，都会在派发前被拦截并返回 `bitwarden_reveal` 的具体调用提示；文件读写/搜索类工具豁免，避免文档或测试引用占位符时被误伤。占位符守卫与 `accessMode=ask` 审批门合并为同一个 pre-execute 监听器，占位符写入不会先弹审批再被拒绝。
+- 提示词瘦身：`bitwarden_get`（597→321 字符）、`bitwarden_reveal`（338→248）、`bitwarden_passkey_export`（718→202）描述精简，工具描述合计 3252→2370 字符；`_hint` 从约 200 字缩到 110 字；系统提示段压回 397 字符（宿主上限 400）。
+- 脱敏写回守卫同时拒绝 `*Masked: true` 标记被复制回写；README 中英文脱敏说明同步更新。
+
 ## [0.18.3] — 2026-12-24
 
 ### 修复

@@ -16,6 +16,7 @@ import {
   isPlaceholder,
   PLACEHOLDER_RE,
   tag,
+  findPlaceholderHit,
 } from '../lib/mask.js'
 
 let passed = 0
@@ -94,18 +95,21 @@ const plainProjection = decorateMaskedProjection({ id: 'x', username: 'u', hasTo
 check('a plain projection is left alone', !plainProjection._masked && !plainProjection._hint)
 
 // withheld values never keep their credential key: `payload.password` must be
-// undefined, not a placeholder a caller would type into a login form
-check('masked password key is renamed', !('password' in decorated) && isPlaceholder(decorated.passwordMasked))
-check('masked totp code key is renamed', !('code' in (decorated.totp ?? {})) && isPlaceholder(decorated.totp?.codeMasked))
-check('masked notes key is renamed', !('notes' in decorated) && isPlaceholder(decorated.notesMasked))
-check('masked custom field value key is renamed', isPlaceholder(decorated.fields?.[0]?.valueMasked) && !('value' in (decorated.fields?.[0] ?? {})))
-check('masked card number key is renamed', isPlaceholder(decorated.card?.numberMasked) && !('number' in (decorated.card ?? {})))
+// undefined, and the masked slot must not carry a pasteable string — it is the
+// boolean marker `true`; the placeholder lives in `_handles` for reveal/trail.
+check('masked password key is renamed to a boolean marker', !('password' in decorated) && decorated.passwordMasked === true && isPlaceholder(decorated._handles?.password))
+check('masked totp code key is renamed to a boolean marker', !('code' in (decorated.totp ?? {})) && decorated.totp?.codeMasked === true && isPlaceholder(decorated._handles?.['totp.code']))
+check('masked notes key is renamed to a boolean marker', !('notes' in decorated) && decorated.notesMasked === true && isPlaceholder(decorated._handles?.notes))
+check('masked custom field value key is renamed to a boolean marker', decorated.fields?.[0]?.valueMasked === true && !('value' in (decorated.fields?.[0] ?? {})) && isPlaceholder(decorated._handles?.['fields[0].value']))
+check('masked card number key is renamed to a boolean marker', decorated.card?.numberMasked === true && !('number' in (decorated.card ?? {})) && isPlaceholder(decorated._handles?.['card.number']))
 check('readable card brand keeps its own key', decorated.card?.brand === 'Visa')
-check('masked ssh private key key is renamed', isPlaceholder(decorated.sshKey?.privateKeyMasked) && !('privateKey' in (decorated.sshKey ?? {})))
-check('masked history password key is renamed', isPlaceholder(decorated.passwordHistory?.[0]?.passwordMasked) && !('password' in (decorated.passwordHistory?.[0] ?? {})))
-check('masked identity ssn key is renamed', isPlaceholder(decorated.identity?.ssnMasked) && !('ssn' in (decorated.identity ?? {})))
+check('masked ssh private key key is renamed to a boolean marker', decorated.sshKey?.privateKeyMasked === true && !('privateKey' in (decorated.sshKey ?? {})) && isPlaceholder(decorated._handles?.['sshKey.privateKey']))
+check('masked history password key is renamed to a boolean marker', decorated.passwordHistory?.[0]?.passwordMasked === true && !('password' in (decorated.passwordHistory?.[0] ?? {})) && isPlaceholder(decorated._handles?.['passwordHistory[0].password']))
+check('masked identity ssn key is renamed to a boolean marker', decorated.identity?.ssnMasked === true && !('ssn' in (decorated.identity ?? {})) && isPlaceholder(decorated._handles?.['identity.ssn']))
 check('_maskedFields keeps credential names, not decorated ones', decorated._maskedFields.includes('password') && !decorated._maskedFields.includes('passwordMasked'))
-check('decorating twice cannot double the suffix', !('passwordMaskedMasked' in decorateMaskedProjection(decorated)))
+check('no placeholder string survives in the credential slots', !JSON.stringify({ ...decorated, _handles: undefined }).includes('{{BW_'))
+const twice = decorateMaskedProjection(decorated)
+check('decorating twice is idempotent', !('passwordMaskedMasked' in twice) && twice.passwordMasked === true && JSON.stringify(twice._maskedFields) === JSON.stringify(decorated._maskedFields) && JSON.stringify(twice._handles) === JSON.stringify(decorated._handles))
 
 // masking is idempotent-safe: placeholders pass through a second pass untouched
 const before = JSON.stringify(projected)
@@ -157,6 +161,15 @@ console.log('')
   const weird = { password: '', notes: null, card: { number: undefined }, fields: [{ value: 123 }] }
   maskProjection(weird, key, 'x6')
   check('empty/null/undefined inputs safe', true)
+}
+
+// -- guard scanner ------------------------------------------------------------
+{
+  const hit = findPlaceholderHit({ selector: '#pw', text: 'login ' + p1 + ' now' })
+  check('guard scanner finds a placeholder inside a longer string', hit?.kind === 'placeholder' && hit.match === p1 && hit.path === 'text', JSON.stringify(hit))
+  check('guard scanner reports nested paths', findPlaceholderHit({ a: { b: ['ok', '[REDACTED:BW_PASSWORD]'] } })?.path === 'a.b[1]')
+  check('guard scanner classifies a redaction marker', findPlaceholderHit({ text: '[REDACTED:BW_PASSWORD]' })?.kind === 'marker')
+  check('guard scanner leaves clean arguments alone', findPlaceholderHit({ selector: '#pw', text: 'hunter2' }) === null)
 }
 
 console.log(passed + ' passed, ' + failed + ' failed')

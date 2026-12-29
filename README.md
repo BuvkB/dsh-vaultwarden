@@ -14,7 +14,7 @@
 
 - **实时同步与缓存**：SignalR WebSocket 推送变更；不可用时自动降级轮询并定期重试升级；本地加密缓存与 revision 探测让冷启动更快。
 - **密码库面板**：分区导航、搜索、分页、条目详情、TOTP 倒计时、复制、创建/编辑、归档/回收站/恢复与文件夹移动；写操作按权限档控制。新建/编辑登录条目时可生成强密码并直接加密保存，密码不会进入对话或日志。
-- **脱敏与日志擦除**：工具读取密码、TOTP、卡号等返回稳定占位符，按条目 + 字段单次取回；定期把会话日志中的明文替换为 `[REDACTED:BW]`，支持增量与立即擦除。
+- **脱敏与日志擦除**：工具读取密码、TOTP、卡号等以 `*Masked: true` 标记（占位符收在 `_handles`，按条目 + 字段单次取回），任何把占位符当凭据提交的工具调用都会在执行前被拦截；定期把会话日志中的明文替换为 `[REDACTED:BW]`，支持增量与立即擦除。
 - **脱敏看板**：按天统计脱敏量与前三会话/模型，保留可下钻的脱敏流水和详情。
 - **通行密钥**：读取条目中的 passkey 元数据；按插件权限导出为 0600 的 WebAuthn 凭据文件（v2，含 `cdp` 与 `playwright` 块，支持 CDP 客户端与 Playwright），支持导入、移除和临时文件清理；登录配方见 [docs/passkey-login.md](docs/passkey-login.md)。**登录优先用通行密钥**：条目有 passkey（`hasFido2: true`）时先导出用通行密钥登录，密码只作后备。
 - **权限与安全边界**：插件权限分只读 / 每次确认 / 完全权限；DSH 会话处于 `workspace-write` / `read-only` 时，写操作与通行密钥导出仍走宿主审批。面板使用宿主已认证的 `/api` RPC，插件不注册自己的 HTTP 路由；主密码和 API 密钥是只写字段。
@@ -60,8 +60,8 @@ DSH 会话权限为 `workspace-write` / `read-only`（`approval: ask`）时，�
 ## 脱敏说明
 
 - 插件脱敏默认开启；如果你已经使用其它本地脱敏服务，可在 设置 → 插件 → dsh-vaultwarden 关闭它，关闭后「脱敏轨迹」页不再显示，密码等字段会以明文进入模型上下文和会话日志，存在泄露风险。
-- 占位符形如 `{{BW_PASSWORD_xxxxxxxx}}`，由 HMAC 生成，不可逆；只能引用、比较或按字段取回。
-- 脱敏字段的键名带 `Masked` 后缀（如 `passwordMasked`、`totp.codeMasked`），原键名不再出现。读到缺键即表示该字段已脱敏，必须走 `bitwarden_reveal` 取明文，避免把占位符当成密码填进表单。
+- 脱敏字段的键名带 `Masked` 后缀且值为 `true`（如 `passwordMasked: true`、`totp.codeMasked: true`），原键名不再出现；占位符收在 `_handles` 里（形如 `{{BW_PASSWORD_xxxxxxxx}}`，由 HMAC 生成，不可逆）。要取明文请调用 `bitwarden_reveal(id, field)`，或把 `_handles` 里的占位符传给它的 `placeholder`。
+- 任何工具调用的参数里出现占位符或擦除标记，会在执行前被全局拦截（`tools/pre-execute` deny），错误信息直接给出 `bitwarden_reveal` 调用提示，避免把占位符当密码填进表单后在下游变成静默的「密码错误」。
 - 脱敏看板与流水详情见 [docs/ui-design.md](docs/ui-design.md)。
 - 擦除标记 `[REDACTED:BW]` 表示明文曾经落盘、随后被擦除；它没有可反查的盐。
 
